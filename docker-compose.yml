@@ -1,0 +1,51 @@
+version: "3.8"
+
+services:
+  # Aplicação Flask vulnerável a SSRF (exposta na porta 8080)
+  vulnerable-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:5000"
+    environment:
+      - FLASK_ENV=development
+    networks:
+      - internal
+    depends_on:
+      - redis
+      - admin-panel
+      - metadata
+
+  # Redis interno  -  NÃO exposto externamente
+  redis:
+    image: redis:7-alpine
+    networks:
+      - internal
+    # Sem mapeamento de porta: acessível apenas pela rede interna
+
+  # Painel administrativo interno  -  NÃO exposto externamente
+  admin-panel:
+    build:
+      context: ./internal/admin
+      dockerfile: Dockerfile
+    networks:
+      - internal
+    # Sem mapeamento de porta: acessível apenas pela rede interna
+
+  # Mock do serviço de metadados AWS (169.254.169.254)
+  metadata:
+    build:
+      context: ./internal/metadata
+      dockerfile: Dockerfile
+    networks:
+      internal:
+        ipv4_address: 172.28.0.100
+    # Sem mapeamento de porta: acessível apenas pela rede interna
+
+networks:
+  internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
